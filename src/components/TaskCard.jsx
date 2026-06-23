@@ -17,7 +17,14 @@ export function TaskCard({ task, onEdit, onDelete }) {
     return (
         <div className="task-card">
             <div className="task-card-header">
-                <h3 className="task-title">{task.title}</h3>
+                <div>
+                    <h3 className="task-title">{task.title}</h3>
+                    {task.user && (
+                        <span className="task-owner" style={{ fontSize: '0.8rem', color: '#6b7280' }}>
+                            Oleh: {task.user.name}
+                        </span>
+                    )}
+                </div>
                 <div className="task-actions">
                     <button onClick={() => onEdit(task)} className="btn-icon">✏</button>
                     <button onClick={() => onDelete(task.id)} className="btn-icon">🗑</button>
