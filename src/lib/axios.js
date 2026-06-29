@@ -54,6 +54,10 @@ api.interceptors.response.use(
                 });
                 const newToken = data.data.accessToken;
                 TokenStore.setAccessToken(newToken);
+                // Beritahu SocketContext agar reconnect dengan token baru
+                window.dispatchEvent(new CustomEvent("token:refreshed", {
+                    detail: { token: newToken }
+                }));
                 processQueue(null, newToken);
                 orig.headers.Authorization = `Bearer ${newToken}`;
                 return api(orig);
