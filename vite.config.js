@@ -15,6 +15,12 @@ export default defineConfig({
         target: "http://localhost:5000",
         changeOrigin: true,
       },
+      // Proxy Socket.IO WebSocket ke backend
+      "/socket.io": {
+        target: "http://localhost:5000",
+        changeOrigin: true,
+        ws: true, // aktifkan WebSocket proxy
+      },
     },
   },
 });

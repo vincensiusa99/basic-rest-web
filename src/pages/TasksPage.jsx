@@ -3,6 +3,8 @@ import { Navbar } from "../components/Navbar";
 import { TaskCard } from "../components/TaskCard";
 import { TaskForm } from "../components/TaskForm";
 import { taskService } from "../services/task.service";
+import { useRealTimeTasks } from "../hooks/useRealTimeTasks";
+import { useNotif } from "../contexts/NotifContext";
 
 export function TasksPage() {
     const [tasks, setTasks] = useState([]);
@@ -11,6 +13,10 @@ export function TasksPage() {
     const [showForm, setShowForm] = useState(false);
     const [editTarget, setEditTarget] = useState(null);
     const [filter, setFilter] = useState("ALL");
+    const { addToast } = useNotif();
+
+    // ── REAL-TIME: teruskan filter agar listener tahu filter aktif ──
+    useRealTimeTasks(setTasks, filter);
 
     // Fetch semua task
     const fetchTasks = useCallback(async () => {
@@ -28,11 +34,27 @@ export function TasksPage() {
     }, [filter]);
 
     useEffect(() => { fetchTasks(); }, [fetchTasks]);
-    // CREATE
+
+    // CREATE — tambahkan ke list lokal agar langsung muncul
+    // Socket.IO akan emit task:created ke user lain
     const handleCreate = async (formData) => {
-        const newTask = await taskService.create(formData);
-        setTasks(prev => [newTask, ...prev]);
-        setShowForm(false);
+        try {
+            const newTask = await taskService.create(formData);
+            // Tambahkan ke list hanya jika sesuai filter aktif
+            if (filter === "ALL" || newTask.status === filter) {
+                setTasks(prev => {
+                    const exists = prev.some(t => t.id === newTask.id);
+                    return exists ? prev : [newTask, ...prev];
+                });
+            }
+            setShowForm(false);
+        } catch (err) {
+            addToast({
+                type: "ERROR",
+                title: "Gagal Membuat Task",
+                message: err.response?.data?.error?.message || "Terjadi kesalahan.",
+            });
+        }
     };
 
     // EDIT — buka form dengan data task yang ada
@@ -41,19 +63,45 @@ export function TasksPage() {
         setShowForm(true);
     };
 
-    // UPDATE
+    // UPDATE — update state lokal langsung (reliable), socket event untuk user lain
     const handleUpdate = async (formData) => {
-        const updated = await taskService.update(editTarget.id, formData);
-        setTasks(prev => prev.map(t => t.id === updated.id ? updated : t));
-        setShowForm(false);
-        setEditTarget(null);
+        try {
+            const updated = await taskService.update(editTarget.id, formData);
+            // Update state lokal langsung
+            setTasks(prev => {
+                if (filter !== "ALL" && updated.status !== filter) {
+                    return prev.filter(t => t.id !== updated.id);
+                }
+                return prev.map(t => t.id === updated.id ? updated : t);
+            });
+            setShowForm(false);
+            setEditTarget(null);
+        } catch (err) {
+            addToast({
+                type: "ERROR",
+                title: "Gagal Memperbarui Task",
+                message: err.response?.data?.error?.message || "Terjadi kesalahan.",
+            });
+        }
     };
 
-    // DELETE
+    // DELETE — hapus dari state lokal langsung (reliable)
     const handleDelete = async (id) => {
         if (!window.confirm("Yakin ingin menghapus task ini?")) return;
-        await taskService.remove(id);
-        setTasks(prev => prev.filter(t => t.id !== id));
+        try {
+            // Hapus dari state lokal DULU agar UI responsif
+            setTasks(prev => prev.filter(t => t.id !== id));
+            // Lalu kirim ke server (socket akan emit ke user lain)
+            await taskService.remove(id);
+        } catch (err) {
+            // Jika gagal, kembalikan task ke list dengan fetch ulang
+            await fetchTasks();
+            addToast({
+                type: "ERROR",
+                title: "Gagal Menghapus Task",
+                message: err.response?.data?.error?.message || "Terjadi kesalahan.",
+            });
+        }
     };
 
     const handleCloseForm = () => {
@@ -86,13 +134,11 @@ export function TasksPage() {
                         </button>
                     ))}
                 </div>
-
                 {/* Konten */}
                 {loading && <p className="state-msg">Memuat task...</p>}
                 {error && <p className="state-msg error">{error}</p>}
                 {!loading && !error && tasks.length === 0 && (
-                    <p className="state-msg">Belum ada task. Buat task
-                        pertamamu!</p>
+                    <p className="state-msg">Belum ada task.</p>
                 )}
                 <div className="task-grid">
                     {tasks.map(task => (
@@ -104,7 +150,6 @@ export function TasksPage() {
                         />
                     ))}
                 </div>
-
                 {/* Modal Form */}
                 {showForm && (
                     <TaskForm
@@ -116,4 +161,4 @@ export function TasksPage() {
             </main>
         </div>
     );
-}
+}
