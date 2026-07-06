@@ -1,8 +1,28 @@
 import { useForm } from "react-hook-form";
 import { useEffect } from "react";
 
+/**
+ * Konversi nilai dueDate dari API (ISO 8601, misal "2026-07-15T00:00:00.000Z")
+ * ke format yang dibutuhkan <input type="date"> yaitu "YYYY-MM-DD".
+ * Jika nilainya sudah dalam format yang benar atau kosong, dikembalikan apa adanya.
+ */
+function toDateInputValue(value) {
+    if (!value) return "";
+    // Ambil 10 karakter pertama dari ISO string → "YYYY-MM-DD"
+    return String(value).slice(0, 10);
+}
+
+function normalizeInitialData(data) {
+    if (!data) return data;
+    return {
+        ...data,
+        dueDate: toDateInputValue(data.dueDate),
+    };
+}
+
 export function TaskForm({ onSubmit, onCancel, initialData = null }) {
     const isEdit = !!initialData;
+    const normalizedInitial = normalizeInitialData(initialData);
 
     const {
         register,
@@ -10,7 +30,7 @@ export function TaskForm({ onSubmit, onCancel, initialData = null }) {
         reset,
         formState: { errors, isSubmitting },
     } = useForm({
-        defaultValues: initialData || {
+        defaultValues: normalizedInitial || {
             title: "",
             description: "",
             status: "TODO",
@@ -21,7 +41,7 @@ export function TaskForm({ onSubmit, onCancel, initialData = null }) {
 
     // Isi ulang form ketika initialData berubah (saat ganti task yang diedit)
     useEffect(() => {
-        if (initialData) reset(initialData);
+        if (initialData) reset(normalizeInitialData(initialData));
     }, [initialData, reset]);
     return (
         <div className="modal-overlay">
