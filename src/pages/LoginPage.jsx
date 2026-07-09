@@ -14,7 +14,8 @@ export function LoginPage() {
         formState: { errors, isSubmitting },
     } = useForm();
 
-    const onSubmit = async ({ email, password }) => {
+    const onSubmit = async ({ email, password }, e) => {
+        e?.preventDefault();
         setApiError(null);
         try {
             await login(email, password);
