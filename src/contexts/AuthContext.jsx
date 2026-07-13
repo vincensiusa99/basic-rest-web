@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback }
     from "react";
-import axios from "axios";
+import authApi from "../lib/authAxios";
 import { TokenStore } from "../lib/tokenStore";
 
 // 1. Buat Context
@@ -18,12 +18,13 @@ export function AuthProvider({ children }) {
             try {
                 // Coba refresh token untuk dapatkan access token baru
                 const rfToken = TokenStore.getRefreshToken();
-                const { data } = await axios.post("/auth/refresh", {
+                // Backend response: { accessToken, refreshToken, message }
+                const { data } = await authApi.post("/auth/refresh", {
                     refreshToken: rfToken
                 });
                 TokenStore.setAccessToken(data.accessToken);
                 // Ambil data user
-                const { data: me } = await axios.get("/auth/me", {
+                const { data: me } = await authApi.get("/auth/me", {
                     headers: { Authorization: `Bearer ${data.accessToken}` },
                 });
                 setUser(me.data);
@@ -37,7 +38,8 @@ export function AuthProvider({ children }) {
     }, []);
 
     const login = useCallback(async (email, password) => {
-        const { data } = await axios.post("/auth/login", { email, password });
+        // Backend response: { message, data: user, accessToken, refreshToken }
+        const { data } = await authApi.post("/auth/login", { email, password });
         const { accessToken, refreshToken, data: userData } = data;
         TokenStore.setAccessToken(accessToken);
         TokenStore.setRefreshToken(refreshToken);
@@ -45,13 +47,13 @@ export function AuthProvider({ children }) {
     }, []);
 
     const register = useCallback(async (name, email, password) => {
-        await axios.post("/auth/register", { name, email, password });
+        await authApi.post("/auth/register", { name, email, password });
     }, []);
 
     const logout = useCallback(async () => {
         try {
             const rfToken = TokenStore.getRefreshToken();
-            await axios.post("/auth/logout", { refreshToken: rfToken }, {
+            await authApi.post("/auth/logout", { refreshToken: rfToken }, {
                 headers: {
                     Authorization: `Bearer ${TokenStore.getAccessToken()}`
                 },

@@ -1,9 +1,14 @@
 import axios from "axios";
 import { TokenStore } from "./tokenStore";
 
+// Base URL dikontrol lewat VITE_API_BASE_URL di .env
+// - Dev / Nginx (port 80): kosong → relative path, proxy yang handle
+// - Production tanpa Nginx: "http://IP:5000"
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
+
 // Instance utama untuk semua request API
 const api = axios.create({
-    baseURL: "/api/v1",
+    baseURL: `${BASE_URL}/api/v1`,
     timeout: 10000,
     headers: { "Content-Type": "application/json" },
 });
@@ -49,10 +54,11 @@ api.interceptors.response.use(
             try {
                 const refreshToken = TokenStore.getRefreshToken();
                 if (!refreshToken) throw new Error("No refresh token");
-                const { data } = await axios.post("/auth/refresh", {
+                const { data } = await axios.post(`${BASE_URL}/auth/refresh`, {
                     refreshToken
                 });
-                const newToken = data.data.accessToken;
+                // Backend response: { accessToken, refreshToken, message }
+                const newToken = data.accessToken;
                 TokenStore.setAccessToken(newToken);
                 // Beritahu SocketContext agar reconnect dengan token baru
                 window.dispatchEvent(new CustomEvent("token:refreshed", {
